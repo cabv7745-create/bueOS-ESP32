@@ -22,7 +22,7 @@ Unplug USB before wiring. GPIO numbers are chip pin labels, not header positions
 
 | Part | Pin → ESP32-S3 connection (job) |
 | --- | --- |
-| ILI9341V display | VCC → 3V3, GND → GND, MOSI/SDI → GPIO11 (pixel data), SCK → GPIO12 (clock), CS → GPIO10 (display select), DC → GPIO9 (command/data), RST → GPIO6 (reset), LED → 3V3 (module backlight) |
+| ST7789 display | VCC → 3V3, GND → GND, MOSI/SDI → GPIO11 (pixel data), SCK → GPIO12 (clock), CS → GPIO10 (display select), DC → GPIO9 (command/data), RST → GPIO6 (reset), LED → 3V3 (module backlight) |
 | FT6336U touch | VCC → 3V3, GND → GND, SDA → GPIO4 (data), SCL → GPIO2 (clock), RST → GPIO1 (reset) |
 | Integrated microSD | 3V → 3V3, GND → GND, MOSI → GPIO11 and CLK → GPIO12 (shared display bus), MISO/SDO → GPIO13 (card data back), SD_CS → GPIO5 (card select) |
 | MAX98357A amplifier | VIN → 5V, GND → GND, BCLK → GPIO16 (audio clock), LRC → GPIO17 (sample timing), DIN → GPIO15 (audio data) |
