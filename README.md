@@ -1,8 +1,19 @@
-# bueOS 0.60.1-alpha “Lluta”
+# bueOS 0.60.2-alpha “Azapa”
 
-**Draft prerelease · Tag: `v0.60.1-alpha` · Target: November 21, 2026**
+**Draft prerelease · Tag: `v0.60.2-alpha`**
 
-bueOS (Bold Ultimate Elegant Operating System) is a lightweight touchscreen environment for ESP32-S3. Lluta includes first-boot setup, a Froyo/Honeycomb-inspired interface, App Hub, installable `.bue` apps and `.bueosux` themes, radio, and in-firmware recovery. This is an alpha: Spanish coverage is partial, and touch alignment, setup persistence, recovery, and update behavior still need hardware verification before publication.
+bueOS (Bold Ultimate Elegant Operating System) is a lightweight touchscreen environment for ESP32-S3. bueOS includes first-boot setup, a Froyo/Honeycomb-inspired interface, App Hub, installable `.bue` apps and `.bueosux` themes, radio, and in-firmware recovery. This is an alpha: Spanish coverage is partial, and touch alignment, setup persistence, recovery, and update behavior still need hardware verification before publication.
+
+## What changed since Lluta
+
+- **Safer USB slot replacement.** The Tkinter updater uses Espressif esptool to inspect the partition table and back up the existing second app slot (`app1`, subtype `ota_1`) before erasing and replacing it. Slot-only updates leave the first slot, Wi-Fi settings, touch calibration and user files in place. Those settings live outside the application image; they are not restored from the raw slot backup. Keep backups private.
+- **Standalone Gingerbread theme.** Azapa combines AOSP 2.3 framework icons and Droid Sans with bueOS-drawn raised buttons and a green-and-charcoal palette. It does not run Android widgets or APKs. In UX Studio, choose **Export Azapa Gingerbread preset**, or run `python3 src/host/ux_pack.py Azapa-Gingerbread.bueosux` from the repository root.
+- **New and legacy theme packs.** Firmware accepts `.bueosux` v1–v4. It validates the staged pack before replacing the active one. Install from microSD or use **Settings → Wallpaper / UI / USB files → Start Wi-Fi package upload**. This is a local wireless upload, not remote OTA theme delivery.
+- **Less work per animation frame.** Turnstile transitions reuse a pixel sampling map and an internal SRAM row buffer; the animation speed setting also applies to these transitions. Smoothness still needs a device check.
+
+**Unchanged:** Firmware OTA keeps Lluta’s second-slot protections. The partition layout and slot sizes are unchanged, and no broad app overhaul is included. See the [Azapa notes](docs/RELEASE_AZAPA.md) and [Lluta release notes](docs/RELEASE_NOTES_LLUTA.md).
+
+**Test status:** USB deployment succeeded on the reference board, with no crash or boot loop observed in the first eight seconds. That does not validate the Tkinter updater, OTA, theme installation, or settings retention. Keep binaries in draft until those checks pass.
 
 ## ESP32 compatibility
 
@@ -12,7 +23,7 @@ bueOS (Bold Ultimate Elegant Operating System) is a lightweight touchscreen envi
 | Other ESP32-S3 with 4 MB flash and 2 MB QSPI PSRAM | Untested port. Verify the pinout, exposed GPIOs, onboard peripherals and native USB before rebuilding. |
 | ESP32-S3 with 8 or 16 MB flash, or a different PSRAM size/type | Untested port, not a drop-in release binary. Rebuild with the exact flash size and PSRAM interface (QSPI vs. OPI) and validate the partition layout. More flash alone does not enlarge an existing OTA slot. |
 | ESP32-S3 without PSRAM, or with less than 4 MB flash | Not supported by this release configuration. |
-| Original ESP32, ESP32-S2, ESP32-C3, ESP32-C6 and other non-S3 chips | Not supported by the Lluta binary. A separate port and hardware validation are required. |
+| Original ESP32, ESP32-S2, ESP32-C3, ESP32-C6 and other non-S3 chips | Not supported by the Azapa binary. A separate port and hardware validation are required. |
 
 Flash holds the firmware and partitions; PSRAM is working memory. They are not interchangeable. The reference project selects `min_spiffs.csv`, with nominal app slots of 1,966,080 bytes each. **The installed second slot's actual capacity is authoritative**, not the compiler's maximum-size message. Changing the partition layout requires full USB Deploy.
 
@@ -22,7 +33,7 @@ Unplug USB before wiring. GPIO numbers are chip pin labels, not header positions
 
 | Part | Pin → ESP32-S3 connection (job) |
 | --- | --- |
-| ST7789 display | VCC → 3V3, GND → GND, MOSI/SDI → GPIO11 (pixel data), SCK → GPIO12 (clock), CS → GPIO10 (display select), DC → GPIO9 (command/data), RST → GPIO6 (reset), LED → 3V3 (module backlight) |
+| ILI9341V display | VCC → 3V3, GND → GND, MOSI/SDI → GPIO11 (pixel data), SCK → GPIO12 (clock), CS → GPIO10 (display select), DC → GPIO9 (command/data), RST → GPIO6 (reset), LED → 3V3 (module backlight) |
 | FT6336U touch | VCC → 3V3, GND → GND, SDA → GPIO4 (data), SCL → GPIO2 (clock), RST → GPIO1 (reset) |
 | Integrated microSD | 3V → 3V3, GND → GND, MOSI → GPIO11 and CLK → GPIO12 (shared display bus), MISO/SDO → GPIO13 (card data back), SD_CS → GPIO5 (card select) |
 | MAX98357A amplifier | VIN → 5V, GND → GND, BCLK → GPIO16 (audio clock), LRC → GPIO17 (sample timing), DIN → GPIO15 (audio data) |
@@ -75,7 +86,7 @@ Set the device's server address to `http://192.168.1.10:8443` (replace the IP wi
 
 ```sh
 python src/host/artifact_server.py /path/to/firmware.bin \
-  --version 0.60.1-alpha --apps-dir src/host/apps --port 8443
+  --version 0.60.2-alpha --apps-dir src/host/apps --port 8443
 ```
 
 For a PC-side check, set `BUE_TOKEN` privately in your shell, then run:
@@ -85,7 +96,3 @@ python src/host/artifact_test_client.py http://192.168.1.10:8443 app-hub --token
 ```
 
 Replace `app-hub` with `manifest` to check the firmware manifest. The client authenticates to `/handshake` before requesting the catalog or manifest. The handshake echoes the supplied token **after** authentication; it does not issue a new credential. GUI alternatives are `--compat-gui`, `--legacy-gui`, and `--gui` (the last uses `src/host/requirements-server.txt`). See [server security](docs/NGROK_SECURITY.md) before configuring any remote access.
-
-## Before publishing
-
-Follow the [Lluta hardware checklist](docs/RELEASE_LLUTA.md) and review the [asset notices](assets/NOTICE.md). Publish only matched, verified artifacts, with SHA-256 sums and exact full-USB flash offsets for the target layout. Label app-only and full USB images separately. The draft does not certify additional boards or claim independent bootloader recovery.
