@@ -1,3 +1,4 @@
+#include "wallpaper.h"
 #include "bue_locale.h"
 #include "build_role.h"
 #if !BUE_RECOVERY_BUILD
@@ -8,14 +9,13 @@
 #include <new>
 namespace bue {
 Theme theme;
-static bool christmas=false,mobile=false;static uint32_t snowAt=0;static int snowPhase=0;
+static bool christmas=false,mobile=false;
 bool christmasTheme(){return christmas;}
 bool mobileTheme(){return mobile;}
 const char* themeModeLabel(){return mobile?"Theme: Windows 10 Mobile":christmas?"Theme: X-mas":"Theme: Honeycomb";}
 static void storeThemeMode(uint8_t mode){Preferences p;if(!p.begin("bueux",false))return;if(p.putUChar("themeMode",mode)){christmas=mode==1;mobile=mode==2;}p.end();}
 void setChristmasTheme(bool enabled){storeThemeMode(enabled?1:0);}
 void cycleThemeMode(){storeThemeMode(mobile?0:christmas?2:1);}
-bool snowFrameDue(){if(!christmas||millis()-snowAt<125)return false;snowAt=millis();snowPhase=(snowPhase+2)%320;return true;}
 void drawSnow(){if(!christmas)return;
  // Original winter artwork, composed before widgets so flakes never cover controls.
  for(int y=20;y<320;y+=8)screen.fillRect(0,y,240,8,y<160?0x0841:0x0863);
@@ -23,13 +23,13 @@ void drawSnow(){if(!christmas)return;
  screen.fillTriangle(164,247,200,160,235,247,0x0349);
  screen.fillRect(195,272,10,20,0x8200);
  screen.fillTriangle(200,151,195,163,205,163,0xffe0);
- for(int i=0;i<40;i++){int x=(i*73+(snowPhase/8)*(i%3-1)+240)%240,y=(i*47+snowPhase*(1+i%2))%320;uint16_t c=i%3?0xffff:0xbdf7;int r=i%3?1:3;screen.drawFastHLine(x-r,y,2*r+1,c);screen.drawFastVLine(x,y-r,2*r+1,c);if(r==3){screen.drawLine(x-2,y-2,x+2,y+2,c);screen.drawLine(x-2,y+2,x+2,y-2,c);}}
+
 }
 
-static int page=0,mode=0,cursor=0;static String *edit=nullptr;static bool hidden=false;static String ssid,pass,url;static uint32_t rebootAt=0,statusAt=0;static String oldStatus;
+static int page=0,mode=0,cursor=0;static String *edit=nullptr;static bool hidden=false;static String ssid,pass,url,ntpHost;static uint32_t rebootAt=0,statusAt=0;static String oldStatus;
 static void txt(int x,int y,const String&s){screen.setTextSize(1);screen.setTextColor(0xffff);screen.setCursor(x,y);screen.print(translate(s));}
 static void row(int y,const String&s){screen.fillRect(4,y,232,35,0x18e3);txt(10,y+13,s);}
-static void paint(){screen.fillScreen(0);txt(8,12,page==1?"WiFi setup":"Appearance / UI pack");row(280,"< Back");if(page==1){row(42,"Network: "+ssid);row(86,"Password: "+String(pass.length()?"********":"(touch to enter)"));row(132,"Connect / save WiFi");row(225,"Server: "+url.substring(0,28));row(180,"Status: "+wifiStatusText());}else{row(42,"Wallpaper: "+String(theme.wallpaper));row(86,"Next animated wallpaper");row(132,storage?"Install SD /theme.bueosux":"OTA: start upload hotspot");row(180,"Start Wi-Fi package upload");row(235,"USB file transfer: enable");}}
+static void paint(){screen.fillScreen(0);if(page!=2)txt(8,12,page==1?"WiFi setup":"Time synchronization");row(280,"< Back");if(page==3){row(42,"NTP: "+ntpHost.substring(0,27));row(86,"Save time server");}else if(page==1){row(42,"Network: "+ssid);row(86,"Password: "+String(pass.length()?"********":"(touch to enter)"));row(132,"Connect / save WiFi");row(225,"Server: "+url.substring(0,28));row(180,"Status: "+wifiStatusText());}else{row(42,"Wallpaper: "+String(wallpaperName()));row(86,"Next animated wallpaper");row(5,"Time server settings");row(132,storage?"Install SD /theme.bueosux":"OTA: start upload hotspot");row(180,"Start Wi-Fi package upload");row(235,"USB file transfer: enable");}}
 static const char* keys[]={"abcdefghijklmnopqrstuvwxyz","ABCDEFGHIJKLMNOPQRSTUVWXYZ","0123456789!@#$%^&*()-_=+[]{}",";:'\"`,.<>/?\\|~"};
 static void keyboard(){screen.fillRect(0,122,240,198,0x2104);txt(216,130,"X");txt(4,130,"Shared keyboard");screen.fillRect(4,148,232,20,0);String v=*edit;if(hidden){v="";for(unsigned i=0;i<edit->length();i++)v+='*';}txt(7,154,v.substring(v.length()>36?v.length()-36:0));const char*k=keys[mode];for(int i=0;k[i];i++){int x=20+(i%10)*20,y=178+(i/10)*25;screen.drawRect(x,y,19,23,0x52aa);txt(x+6,y+8,String(k[i]));}row(280,"<   Mode    Space    DEL   >");txt(2,222,"<");txt(232,222,">");}
 void oskOpen(String&target,bool secret){edit=&target;hidden=secret;cursor=target.length();mode=0;keyboard();}
@@ -69,8 +69,8 @@ void themeReboot(){rebootAt=millis()+1800;}
 void uxBegin(){localeBegin();if(filesReady){if(!load("/active.bueosux",theme))load("/theme.old",theme);}Preferences p;p.begin("bueux",true);theme.wallpaper=p.getUChar("wall",theme.wallpaper);if(!theme.ginger)theme.accent=p.getUShort("accent",theme.accent);uint8_t mode=p.getUChar("themeMode",p.getBool("xmas",false)?1:0);christmas=mode==1;mobile=mode==2;p.end();wifiSavedCredentials(ssid,pass);}
 
 void uxOpen(int p){page=p;url=serverAddress();if(page==1)wifiSavedCredentials(ssid,pass);oldStatus="";paint();}
-bool uxTick(bool tap,int x,int y){if(rebootAt&&int32_t(millis()-rebootAt)>=0)ESP.restart();if(!page)return false;if(oskTick(tap,x,y))return true;if(page==1&&millis()-statusAt>1000){statusAt=millis();String s=wifiStatusText();if(s!=oldStatus){oldStatus=s;row(225,"Server: "+url.substring(0,28));row(180,"Status: "+s);}}if(!tap)return true;if(y>=280){if(page==1)serverConfigure(url);appUploadStop();usbFilesEnable(false);page=0;home();return true;}if(page==1){if(y>=225&&y<260)oskOpen(url);else if(y>=42&&y<77)oskOpen(ssid);else if(y>=86&&y<121)oskOpen(pass,true);else if(y>=132&&y<167){if(ssid.length()&&ssid.length()<=32&&(pass.length()==0||(pass.length()>=8&&pass.length()<=63))){serverConfigure(url);wifiConfigure(ssid,pass);oldStatus="";row(180,wifiStatusText());}else row(180,"Check network / password length");}}else{if(y>=235&&y<270){usbFilesEnable(true);row(235,"USB ready: usb_transfer.py");return true;}if(y>=86&&y<121){theme.wallpaper=(theme.wallpaper+1)%3;Preferences p;p.begin("bueux",false);p.putUChar("wall",theme.wallpaper);p.end();paint();}else if(y>=132&&y<167&&storage){bool ok=themeInstall("/theme.bueosux");row(222,ok?"Installed. Restarting...":"Invalid / missing UI pack");if(ok)themeReboot();}else if(y>=132&&y<215){row(222,appUploadStart()?"Upload UI using web page":"Storage unavailable");}}return true;}
-void wallpaperTick(){}
+bool uxTick(bool tap,int x,int y){if(rebootAt&&int32_t(millis()-rebootAt)>=0)ESP.restart();if(!page)return false;if(oskTick(tap,x,y))return true;if(page==1&&millis()-statusAt>1000){statusAt=millis();String s=wifiStatusText();if(s!=oldStatus){oldStatus=s;row(225,"Server: "+url.substring(0,28));row(180,"Status: "+s);}}if(!tap)return true;if(y>=280){if(page==1)serverConfigure(url);appUploadStop();usbFilesEnable(false);page=0;home();return true;}if(page==3){if(y>=42&&y<77)oskOpen(ntpHost);else if(y>=86&&y<121){ntpHost.trim();bool ok=ntpHost.length()>0&&ntpHost.length()<=63;for(char c:ntpHost)ok&=isalnum((unsigned char)c)||c=='.'||c=='-';Preferences p;if(ok&&p.begin("bueux",false)){ok=p.putString("ntp",ntpHost)>0;p.end();}else ok=false;if(ok)configureSystemTime();row(132,ok?"Saved; syncing when online":"Invalid hostname / save failed");}return true;}if(page==1){if(y>=225&&y<260)oskOpen(url);else if(y>=42&&y<77)oskOpen(ssid);else if(y>=86&&y<121)oskOpen(pass,true);else if(y>=132&&y<167){if(ssid.length()&&ssid.length()<=32&&(pass.length()==0||(pass.length()>=8&&pass.length()<=63))){serverConfigure(url);wifiConfigure(ssid,pass);oldStatus="";row(180,wifiStatusText());}else row(180,"Check network / password length");}}else{if(y<40){Preferences p;p.begin("bueux",true);ntpHost=p.getString("ntp","ntp.shoa.cl");p.end();page=3;paint();return true;}if(y>=235&&y<270){usbFilesEnable(true);row(235,"USB ready: usb_transfer.py");return true;}if(y>=86&&y<121){theme.wallpaper=theme.wallpaper<3||theme.wallpaper>=5?(theme.wallpaper==5?0:3):theme.wallpaper+1;Preferences p;p.begin("bueux",false);p.putUChar("wall",theme.wallpaper);p.end();paint();}else if(y>=132&&y<167&&storage){bool ok=themeInstall("/theme.bueosux");row(222,ok?"Installed. Restarting...":"Invalid / missing UI pack");if(ok)themeReboot();}else if(y>=132&&y<215){row(222,appUploadStart()?"Upload UI using web page":"Storage unavailable");}}return true;}
+
 
 }
 #endif
